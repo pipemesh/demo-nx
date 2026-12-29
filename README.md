@@ -11,8 +11,9 @@ tested with Node's built-in test runner.
   targets (`nx show target inputs`), including the libraries it depends on
   (the `nx/fingerprint@1` component).
 - **One pipeline per service.** Each service has its own pipeline, and
-  receives a revision only when its fingerprint changed since it was last
-  dispatched. A service that sat out ten commits sees all ten when the next
+  receives a revision only when something its jobs read changed since it was
+  last dispatched: its fingerprint, which its build takes in place of its
+  checkout's (`checkout_fingerprint:`), or `deploy/`. A service that sat out ten commits sees all ten when the next
   one changes it.
 - **Deploy only a new bundle.** A service's deploys run when the bundle
   they ship is new to them. esbuild output is byte-reproducible and drops

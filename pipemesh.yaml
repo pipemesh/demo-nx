@@ -4,10 +4,10 @@
 #
 # How: the graph job fingerprints every deployable project from Nx's own
 # inputs (the nx/fingerprint component, `nx show target inputs`) and produces one
-# entry per service. Each dispatch job consumes its service's entry and
-# dispatches when it changed since that job last dispatched: a service that
-# sat out ten commits still sees all ten when the next one changes it, and a
-# README or a sibling's change reaches no one.
+# entry per service, which that service's build reads. Each dispatch job
+# hands the revision over when something its child's jobs read changed since
+# it last did: a service that sat out ten commits still sees all ten when
+# the next one changes it, and a README or a sibling's change reaches no one.
 #
 # Every job says what it is (job_type:) and what it reads (checkout:); the
 # job type sets the defaults.
@@ -25,8 +25,6 @@ dispatch:
     graph:
       job_type: build
       stage: graph
-      # Every fingerprint also covers the service pipeline's config and the
-      # deploy scripts, which Nx's inputs cannot see.
       uses: nx/fingerprint@1
       # npm's download cache, per lockfile: npm ci installs from it.
       cache:
@@ -45,7 +43,6 @@ dispatch:
       with:
         image: node:24-bookworm@sha256:14078204b6bb268c107ceff6d3c43f45a888105e5c2b18b14c32b3409d93a1b0
         install: npm ci --prefer-offline --no-audit --no-fund
-        extra: .pipemesh/service.yaml deploy
       produces:
         orders: fingerprints/orders
         payments: fingerprints/payments
@@ -53,54 +50,39 @@ dispatch:
         notifications: fingerprints/notifications
         catalog: fingerprints/catalog
 
-    # One child pipeline per service. The service body is shared, so each
-    # job watches only its own service's fingerprint: it hands the revision
-    # over only when that artifact changed.
+    # One child pipeline per service, all from the same body. Each job hands
+    # the revision over when something its child's jobs read changed: the
+    # service's own graph entry, or deploy/.
     orders:
       job_type: pipeline
       stage: dispatch
-      fingerprint:
-        artifacts: [graph/orders]
-        checkout: false
       body: !ref service
-      env:
-        SERVICE: orders
+      with:
+        service: orders
     payments:
       job_type: pipeline
       stage: dispatch
-      fingerprint:
-        artifacts: [graph/payments]
-        checkout: false
       body: !ref service
-      env:
-        SERVICE: payments
+      with:
+        service: payments
     inventory:
       job_type: pipeline
       stage: dispatch
-      fingerprint:
-        artifacts: [graph/inventory]
-        checkout: false
       body: !ref service
-      env:
-        SERVICE: inventory
+      with:
+        service: inventory
     notifications:
       job_type: pipeline
       stage: dispatch
-      fingerprint:
-        artifacts: [graph/notifications]
-        checkout: false
       body: !ref service
-      env:
-        SERVICE: notifications
+      with:
+        service: notifications
     catalog:
       job_type: pipeline
       stage: dispatch
-      fingerprint:
-        artifacts: [graph/catalog]
-        checkout: false
       body: !ref service
-      env:
-        SERVICE: catalog
+      with:
+        service: catalog
 
 pipemesh:
   pipelines:
